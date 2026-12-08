@@ -99,8 +99,8 @@ class ContainerInstallationViewModel : ViewModel() {
         this.containerName = name
     }
 
-    fun setHostname(hostname: String) {
-        this.hostname = hostname
+    fun setHostname(value: String) {
+        this.hostname = value
     }
 
     fun setSparseImageConfig(useSparseImage: Boolean, sizeGB: Int, storageDir: String? = null) {

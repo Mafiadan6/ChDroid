@@ -34,7 +34,6 @@ jobs:
       # The Makefile finds the toolchains in ~/toolchains/<triplet>-cross/bin
       # Toolchains are hosted on the upstream repo (this fork doesn't mirror them).
       TOOLCHAINS_URL: https://github.com/ravindu644/Droidspaces-OSS/releases/download/compilers-25843896720
-      HAS_TELEGRAM: ${{ secrets.API_ID != '' && secrets.API_HASH != '' }}
     steps:
     - uses: actions/checkout@v5
       with:
@@ -89,7 +88,8 @@ jobs:
       env:
         RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
       if: env.RELEASE_KEYSTORE != ''
-      run: echo "$RELEASE_KEYSTORE" | base64 -d > chdroid.keystore
+      run: |
+        echo "$RELEASE_KEYSTORE" | base64 -d > chdroid.keystore || { echo "Keystore decode failed; continuing without release key"; rm -f chdroid.keystore; }
 
     # A release signed with a throwaway key could never update the real app, so
     # a release run without the key stops here instead of publishing one
@@ -99,7 +99,7 @@ jobs:
         RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
         KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       run: |
-        [ -n "$RELEASE_KEYSTORE" ] && [ -n "$KEYSTORE_PASSWORD" ] || { echo "Releases are signed with the release key: set RELEASE_KEYSTORE and KEYSTORE_PASSWORD"; exit 1; }
+        [ -n "$RELEASE_KEYSTORE" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -f chdroid.keystore ] || { echo "Releases are signed with the release key: set RELEASE_KEYSTORE and KEYSTORE_PASSWORD (valid base64)"; exit 1; }
 
     - name: Generate Contributors
       continue-on-error: true
@@ -129,61 +129,6 @@ jobs:
         (cd dist && sha256sum * > SHA256SUMS)
         echo "APK_FILE=dist/${APK_NAME}" >> $GITHUB_ENV
         echo "TAR_FILE=dist/${TAR_NAME}" >> $GITHUB_ENV
-
-    - name: Generate Telegram Message
-      if: github.event_name != 'pull_request'
-      run: |
-        if [ -n "$TAG" ]; then
-          EVENT_TYPE="Official Release"
-        elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-          EVENT_TYPE="Manual Trigger"
-        else
-          EVENT_TYPE="Git Push"
-        fi
-        COMMIT_MSG=$(git log -1 --pretty=format:%s)
-        COMMIT_SHA=$(git log -1 --pretty=format:%h)
-        COMMIT_AUTHOR=$(git log -1 --pretty=format:%an)
-        {
-          echo "TELEGRAM_MESSAGE<<EOF"
-          echo "**ChDroid Build Successful**"
-          echo ""
-          echo "**Repository:** [${{ github.repository }}](https://github.com/${{ github.repository }})"
-          echo "**Branch:** ${{ github.ref_name }}"
-          echo "**Author:** $COMMIT_AUTHOR"
-          echo "**Event:** $EVENT_TYPE"
-          echo "**Commit SHA:** [$COMMIT_SHA](https://github.com/${{ github.repository }}/commit/${{ github.sha }})"
-          echo ""
-          echo "**Commit Message:**"
-          echo ""
-          echo "\`\`\`"
-          echo "$COMMIT_MSG"
-          echo "\`\`\`"
-          echo "EOF"
-        } >> "$GITHUB_ENV"
-
-    - name: Upload Final Artifacts (APK, Tarball & Debian Packages)
-      uses: actions/upload-artifact@v4
-      with:
-        name: chdroid-artifacts
-        path: dist/
-        if-no-files-found: error
-        retention-days: 14
-
-    - name: Send Telegram Notification
-      if: |
-        github.event_name != 'pull_request' &&
-        env.HAS_TELEGRAM == 'true'
-      uses: xz-dev/TelegramFileUploader@v1
-      with:
-        to-who: ${{ secrets.TELEGRAM_TO }}
-        message: ${{ env.TELEGRAM_MESSAGE }}
-        files: |
-          ${{ env.APK_FILE }}
-          ${{ env.TAR_FILE }}
-      env:
-        API_ID: ${{ secrets.API_ID }}
-        API_HASH: ${{ secrets.API_HASH }}
-        BOT_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
 
     # Every commit since the previous tag, pull requests included, so GitHub's
     # own notes, which list only pull requests, are not wanted on top. On a tag

@@ -409,7 +409,7 @@ fun ChDroidNavigation(
                     existingContainerNames = sharedContainerViewModel.containerList.map { it.name },
                     onNext = { name, hostname ->
                         viewModel.setName(name)
-                        viewModel.setHostname(hostname)
+                        viewModel.updateHostname(hostname)
                         navController.navigate(
                             if (viewModel.recommendationLoaded) Screen.RecommendedConfig.route
                             else Screen.ContainerConfig.route
