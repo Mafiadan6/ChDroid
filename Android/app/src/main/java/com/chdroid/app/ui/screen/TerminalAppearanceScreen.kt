@@ -86,6 +86,7 @@ fun TerminalAppearanceScreen(onBack: () -> Unit) {
     var confirmClose by remember { mutableStateOf(prefsManager.terminalConfirmClose) }
     var tapKeyboard by remember { mutableStateOf(prefsManager.terminalTapKeyboard) }
     var keyboardLeft by remember { mutableStateOf(prefsManager.terminalKeyboardLeft) }
+    var keyboardMovable by remember { mutableStateOf(prefsManager.terminalKeyboardMovable) }
 
     var selectedFont by remember { mutableStateOf(prefsManager.terminalFontFile) }
     var showFontDialog by remember { mutableStateOf(false) }
@@ -238,16 +239,29 @@ fun TerminalAppearanceScreen(onBack: () -> Unit) {
 
                 // Nothing to place while taps still open the keyboard
                 AnimatedVisibility(visible = !tapKeyboard) {
-                    SwitchItem(
-                        icon = Icons.AutoMirrored.Filled.KeyboardBackspace,
-                        title = context.getString(R.string.terminal_keyboard_left),
-                        summary = context.getString(R.string.terminal_keyboard_left_description),
-                        checked = keyboardLeft,
-                        onCheckedChange = { checked ->
-                            prefsManager.terminalKeyboardLeft = checked
-                            keyboardLeft = checked
-                        }
-                    )
+                    Column {
+                        SwitchItem(
+                            icon = Icons.AutoMirrored.Filled.KeyboardBackspace,
+                            title = context.getString(R.string.terminal_keyboard_left),
+                            summary = context.getString(R.string.terminal_keyboard_left_description),
+                            checked = keyboardLeft,
+                            onCheckedChange = { checked ->
+                                prefsManager.terminalKeyboardLeft = checked
+                                keyboardLeft = checked
+                            }
+                        )
+                        GroupDivider()
+                        SwitchItem(
+                            icon = Icons.Default.OpenWith,
+                            title = context.getString(R.string.terminal_keyboard_movable),
+                            summary = context.getString(R.string.terminal_keyboard_movable_description),
+                            checked = keyboardMovable,
+                            onCheckedChange = { checked ->
+                                prefsManager.terminalKeyboardMovable = checked
+                                keyboardMovable = checked
+                            }
+                        )
+                    }
                 }
             }
 
