@@ -324,7 +324,7 @@ fun ContainerTerminalScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            containerName,
+                            hostname,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
