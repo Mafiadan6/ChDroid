@@ -123,6 +123,14 @@ jobs:
         echo "APK_FILE=dist/${APK_NAME}" >> $GITHUB_ENV
         echo "TAR_FILE=dist/${TAR_NAME}" >> $GITHUB_ENV
 
+    - name: Upload Final Artifacts (APK, Tarball & Debian Packages)
+      uses: actions/upload-artifact@v4
+      with:
+        name: chdroid-artifacts
+        path: dist/
+        if-no-files-found: error
+        retention-days: 14
+
     # Every commit since the previous tag, pull requests included, so GitHub's
     # own notes, which list only pull requests, are not wanted on top. On a tag
     # push HEAD is the tag, so the previous one is found from its parent; a
