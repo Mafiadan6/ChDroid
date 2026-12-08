@@ -20,6 +20,7 @@ class PreferencesManager private constructor(context: Context) {
         override fun getValue(thisRef: Any?, property: KProperty<*>): T = when (default) {
             is Boolean -> prefs.getBoolean(key, default) as T
             is Int -> prefs.getInt(key, default) as T
+            is Float -> prefs.getFloat(key, default) as T
             is String -> (prefs.getString(key, default) ?: default) as T
             else -> prefs.getString(key, null) as T
         }
@@ -29,6 +30,7 @@ class PreferencesManager private constructor(context: Context) {
                 when (value) {
                     is Boolean -> putBoolean(key, value)
                     is Int -> putInt(key, value)
+                    is Float -> putFloat(key, value)
                     null -> remove(key)
                     else -> putString(key, value as String)
                 }
@@ -94,6 +96,11 @@ class PreferencesManager private constructor(context: Context) {
     // Which bottom corner that button sits in. False is the right, for the
     // right-handed majority.
     var terminalKeyboardLeft: Boolean by pref(KEY_TERMINAL_KEYBOARD_LEFT, false)
+
+    // When enabled, the keyboard toggle button can be dragged anywhere on the terminal.
+    var terminalKeyboardMovable: Boolean by pref(KEY_TERMINAL_KEYBOARD_MOVABLE, false)
+    var terminalKeyboardOffsetX: Float by pref(KEY_TERMINAL_KEYBOARD_OFFSET_X, 0f)
+    var terminalKeyboardOffsetY: Float by pref(KEY_TERMINAL_KEYBOARD_OFFSET_Y, 0f)
 
     /** Mirrored into the root-owned flag file the backend's boot scripts read. */
     var isDaemonModeEnabled: Boolean

@@ -149,10 +149,13 @@ if [ -f "$PATCH" ]; then
           # Drop the old UTS helper call when re-patching a v8 chroot.sh.
           continue
           ;;
+        C_HOSTNAME=*)
+          # Real hostname (distinct from container name).
+          printf 'C_HOSTNAME="%s"\n' "$HOST"
+          ;;
         *"> /proc/sys/kernel/hostname"*)
-          # Android stays enforcing. This guest-side write never succeeds and
-          # only adds noise, so remove it instead of chasing a hostname.
-          printf '%s\n' '    : # ChDroid: no hostname write, SELinux stays enforcing'
+          # Set guest UTS hostname (works inside the chroot UTS namespace).
+          printf '%s\n' "    echo \"$HOST\" > /proc/sys/kernel/hostname 2>/dev/null || true # ChDroid: hostname"
           ;;
         BASE_CHROOT_DIR=*)
           # The release hardcodes /data/local/ubuntu-chroot. Point the installed

@@ -458,6 +458,9 @@ private fun TerminalTabView(
     // only way to get it back, so both are read together at entry.
     val tapOpensKeyboard = remember { prefsManager.terminalTapKeyboard }
     val keyboardButtonLeft = remember { prefsManager.terminalKeyboardLeft }
+    val keyboardMovable = remember { prefsManager.terminalKeyboardMovable }
+    var keyboardOffsetX by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetX) }
+    var keyboardOffsetY by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetY) }
     // Holds this tab's client so the button acts on the terminal it sits on,
     // rather than on whichever view TerminalScreenState last saw.
     var backEnd by remember { mutableStateOf<TerminalBackEnd?>(null) }
@@ -565,6 +568,17 @@ private fun TerminalTabView(
                 if (!tapOpensKeyboard) {
                     KeyboardToggleButton(
                         darkTheme = terminalDarkTheme,
+                        movable = keyboardMovable,
+                        offsetX = keyboardOffsetX,
+                        offsetY = keyboardOffsetY,
+                        onOffsetChanged = { dx, dy ->
+                            keyboardOffsetX += dx
+                            keyboardOffsetY += dy
+                        },
+                        onOffsetCommit = {
+                            prefsManager.terminalKeyboardOffsetX = keyboardOffsetX
+                            prefsManager.terminalKeyboardOffsetY = keyboardOffsetY
+                        },
                         onToggle = { imeVisible ->
                             if (imeVisible) backEnd?.hideSoftInput() else backEnd?.showSoftInput()
                         },
@@ -613,6 +627,11 @@ private fun TerminalTabView(
 @Composable
 private fun KeyboardToggleButton(
     darkTheme: Boolean,
+    movable: Boolean,
+    offsetX: Float,
+    offsetY: Float,
+    onOffsetChanged: (Float, Float) -> Unit,
+    onOffsetCommit: () -> Unit,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -626,9 +645,20 @@ private fun KeyboardToggleButton(
     val edge = if (darkTheme) Color.White.copy(alpha = 0.15f)
                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
 
+    val dragMod = if (movable) {
+        Modifier
+            .offset { androidx.compose.ui.unit.IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
+            .pointerInput(Unit) {
+                detectDragGestures(onDragEnd = { onOffsetCommit() }) { change, dragAmount ->
+                    change.consume()
+                    onOffsetChanged(dragAmount.x, dragAmount.y)
+                }
+            }
+    } else Modifier
+
     Surface(
         onClick = { onToggle(imeVisible) },
-        modifier = modifier.size(56.dp),
+        modifier = modifier.then(dragMod).size(56.dp),
         shape = RoundedCornerShape(16.dp),
         // Slightly transparent so it never fully hides a line of output under it
         color = fill.copy(alpha = 0.9f),

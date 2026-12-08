@@ -409,7 +409,7 @@ object ChDroidRootfsManager {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             persistConfig(context, info)
-            applyIdentity(context, info.name, logger).getOrThrow()
+            applyIdentity(context, info.name, info.hostname, logger).getOrThrow()
             val q = ContainerCommandBuilder::quote
             val flag = if (info.mountAndroidRoot) {
                 "mkdir -p ${q(ChDroidPaths.base)} && printf '1\\n' > ${q(ChDroidPaths.mountFlag)}"
@@ -608,10 +608,12 @@ object ChDroidRootfsManager {
                 val q = ContainerCommandBuilder::quote
                 val identity = ContainerInstaller.deployAsset(context, "chdroid_identity.sh")
                 try {
+                    val host = config?.hostname?.ifBlank { containerName } ?: containerName
                     val apply = Shell.cmd(
                         "${q(identity.absolutePath)} " +
                             "${q(ChDroidPaths.base)} " +
-                            "${q(containerName)} 2>&1"
+                            "${q(containerName)} " +
+                            "${q(host)} 2>&1"
                     ).exec()
                     apply.out.map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
                         if (line.startsWith("[CHDROID-ID]")) logger.i(line) else logger.d(line)
