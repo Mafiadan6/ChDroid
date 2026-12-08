@@ -73,7 +73,7 @@
 /* Constants */
 
 #define CHDROID_PROJECT_NAME "ChDroid"
-#define CHDROID_VERSION "3.0.3"
+#define CHDROID_VERSION "3.0.4"
 #define CHDROID_MIN_KERNEL_MAJOR 3
 #define CHDROID_MIN_KERNEL_MINOR 10
 
