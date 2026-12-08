@@ -32,13 +32,16 @@ import com.chdroid.app.R
 @Composable
 fun ContainerNameScreen(
     initialName: String = "",
+    initialHostname: String = "",
     existingContainerNames: List<String> = emptyList(),
     recommendationNotice: String? = null,
-    onNext: (String) -> Unit,
+    onNext: (name: String, hostname: String) -> Unit,
     onClose: () -> Unit
 ) {
     var containerName by remember { mutableStateOf(initialName) }
     var nameError by remember { mutableStateOf<String?>(null) }
+    var hostname by remember { mutableStateOf(initialHostname) }
+    var hostnameError by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val nameFocusRequester = remember { FocusRequester() }
@@ -49,6 +52,10 @@ fun ContainerNameScreen(
         if (containerName.isEmpty()) {
             nameFocusRequester.requestFocus()
         }
+    }
+
+    LaunchedEffect(hostname) {
+        hostnameError = if (hostname.isBlank()) null else ValidationUtils.validateHostname(hostname, context).errorMessage
     }
 
     // Check for duplicate name when container name changes (instant check using cached names)
@@ -94,7 +101,7 @@ fun ContainerNameScreen(
             )
         },
         bottomBar = {
-            val isNextValid = containerName.isNotBlank() && nameError == null
+            val isNextValid = containerName.isNotBlank() && nameError == null && hostnameError == null
             PrimaryActionBottomBar(
                 label = context.getString(R.string.next_configuration),
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
@@ -102,10 +109,12 @@ fun ContainerNameScreen(
                     clearFocus()
                     val normalizedName = ValidationUtils.normalizeContainerName(containerName)
                     val nameResult = ValidationUtils.validateContainerName(normalizedName, context)
-                    if (!nameResult.isError) {
-                        onNext(normalizedName)
+                    val hostResult = ValidationUtils.validateHostname(hostname.trim(), context)
+                    if (!nameResult.isError && !hostResult.isError) {
+                        onNext(normalizedName, hostname.trim())
                     } else {
-                        nameError = nameResult.errorMessage
+                        if (nameResult.isError) nameError = nameResult.errorMessage
+                        if (hostResult.isError) hostnameError = hostResult.errorMessage
                     }
                 },
                 enabled = isNextValid
@@ -159,6 +168,25 @@ fun ContainerNameScreen(
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
                     keyboardType = KeyboardType.Text
+                ),
+                keyboardActions = FocusUtils.clearFocusKeyboardActions()
+            )
+
+            // Hostname (real chroot hostname; blank = container name)
+            OutlinedTextField(
+                value = hostname,
+                onValueChange = { hostname = it },
+                label = { Text(context.getString(R.string.hostname)) },
+                placeholder = { Text(containerName.ifBlank { "hostname" }) },
+                isError = hostnameError != null,
+                supportingText = {
+                    Text(hostnameError ?: "Real chroot hostname (uname -n). Leave blank to use the container name.")
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Done,
+                    keyboardType = KeyboardType.Ascii
                 ),
                 keyboardActions = FocusUtils.clearFocusKeyboardActions()
             )

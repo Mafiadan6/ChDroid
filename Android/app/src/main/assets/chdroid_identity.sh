@@ -25,13 +25,13 @@
 # Bump when the patch rules change. The app checks this marker at launch so an
 # unchanged APK does not rewrite chroot.sh on every start (that root-shell
 # contention was implicated in the launch crash reports).
-PATCH_VERSION=9
+PATCH_VERSION=10
 
 BASE="$1"
 CNAME="$2"
-# No user-editable hostname. The container name is the only label, baked into
-# the prompt; the kernel name stays whatever the phone reports.
-HOST="$CNAME"
+# Hostname is a real guest hostname (distinct from container name).
+# Blank falls back to the container name.
+HOST="${3:-$CNAME}"
 ROOTFS="$BASE/rootfs"
 POINTER=/data/local/chdroid-active-rootfs
 # Keep the app's active-base pointer in sync when an existing install is
@@ -80,9 +80,28 @@ fi
 printf '%s\n' "$DID" > "$BASE/distro-id"
 say "distro-id=$DID"
 
-# 2. Fixed guest label from the container name. No hostname is collected or set.
+# 2. Real guest hostname (distinct from container name).
 [ -n "$HOST" ] || HOST="$DID"
 printf '%s\n' "$HOST" > "$ROOTFS/etc/hostname"
+# Keep /etc/hosts in sync so sudo/tools resolve the hostname.
+if [ -f "$ROOTFS/etc/hosts" ]; then
+  TMPH="$ROOTFS/etc/hosts.chdroid.22206"
+  if : > "$TMPH" 2>/dev/null; then
+    doneh=0
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        127.0.0.1*) printf '127.0.0.1\tlocalhost %s\n' "$HOST"; doneh=1 ;;
+        *) printf '%s\n' "$line" ;;
+      esac
+    done < "$ROOTFS/etc/hosts" > "$TMPH"
+    [ "$doneh" -eq 1 ] || printf '127.0.0.1\tlocalhost %s\n' "$HOST" >> "$TMPH"
+    mv_f "$TMPH" "$ROOTFS/etc/hosts" 2>/dev/null || rm_f "$TMPH" 2>/dev/null
+  fi
+else
+  printf '127.0.0.1\tlocalhost %s\n' "$HOST" > "$ROOTFS/etc/hosts"
+fi
+# Apply to live guest UTS when running inside it (harmless otherwise).
+echo "$HOST" > /proc/sys/kernel/hostname 2>/dev/null || true
 
 # 3. Patch the installed chroot.sh in one pass. C_HOSTNAME keeps the shell
 # prompt and `uname -n` in sync, and the stop path drops three slow/non-POSIX
@@ -171,7 +190,9 @@ if [ -f "$PATCH" ]; then
           printf '%s\n' '    mkdir -p "$CHROOT_PATH/run/resolvconf" "$CHROOT_PATH/run/sshd" 2>/dev/null'
           printf '%s\n' '    printf "%b" "$dns_servers" > "$CHROOT_PATH/run/resolvconf/resolv.conf"'
           printf '%s\n' '    ln -sfn /run/resolvconf/resolv.conf "$CHROOT_PATH/etc/resolv.conf" 2>/dev/null'
-          printf '%s\n' '    printf "127.0.0.1\\tlocalhost %s\\n" "$C_HOSTNAME" > "$CHROOT_PATH/etc/hosts"'
+          printf '%s\n' "    printf \"127.0.0.1\\tlocalhost %s\\n\" \"$HOST\" > \"$CHROOT_PATH/etc/hosts\""
+          printf '%s\n' "    printf '%s\\n' \"$HOST\" > \"$CHROOT_PATH/etc/hostname\" 2>/dev/null"
+          printf '%s\n' "    echo \"$HOST\" > /proc/sys/kernel/hostname 2>/dev/null || true # ChDroid: hostname"
           printf '%s\n' '    if :; then'
           ;;
         *'"$2" sleep infinity &'*)

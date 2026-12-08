@@ -460,6 +460,7 @@ object ChDroidRootfsManager {
     suspend fun applyIdentity(
         context: Context,
         containerName: String,
+        hostname: String = containerName,
         logger: ViewModelLogger
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
@@ -469,7 +470,8 @@ object ChDroidRootfsManager {
                 val result = Shell.cmd(
                     "${q(identity.absolutePath)} " +
                         "${q(ChDroidPaths.base)} " +
-                        "${q(containerName)} 2>&1"
+                        "${q(containerName)} " +
+                        "${q(hostname.ifBlank { containerName })} 2>&1"
                 ).exec()
                 result.out.map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
                     if (line.startsWith("[CHDROID-ID]")) logger.i(line) else logger.d(line)

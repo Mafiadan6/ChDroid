@@ -40,6 +40,9 @@ class ContainerInstallationViewModel : ViewModel() {
     var containerName: String by mutableStateOf("")
         private set
 
+    var hostname: String by mutableStateOf("")
+        private set
+
     var useSparseImage: Boolean by mutableStateOf(true)
         private set
 
@@ -74,6 +77,7 @@ class ContainerInstallationViewModel : ViewModel() {
                 val recommended = withContext(Dispatchers.IO) { RootfsConfig.read(appContext, uri) }
                 if (recommended != null) {
                     containerName = ValidationUtils.normalizeContainerName(recommended.name)
+                    hostname = recommended.hostname
                     useSparseImage = recommended.useSparseImage
                     sparseImageSizeGB = recommended.sparseImageSizeGB ?: 8
                     // Applied whole, hardware access and privileged mode included. The
@@ -95,6 +99,10 @@ class ContainerInstallationViewModel : ViewModel() {
         this.containerName = name
     }
 
+    fun setHostname(hostname: String) {
+        this.hostname = hostname
+    }
+
     fun setSparseImageConfig(useSparseImage: Boolean, sizeGB: Int, storageDir: String? = null) {
         this.useSparseImage = useSparseImage
         this.sparseImageSizeGB = sizeGB
@@ -112,10 +120,10 @@ class ContainerInstallationViewModel : ViewModel() {
     fun buildConfig(): ContainerInfo? {
         if (tarballUri == null) return null
         if (containerName.isEmpty()) return null
-
+        val finalHost = hostname.ifBlank { containerName }
         return ContainerInfo(
             name = containerName,
-            hostname = ValidationUtils.sanitizeHostname(containerName),
+            hostname = finalHost,
             rootfsPath = if (useSparseImage) {
                 ContainerManager.getSparseImagePath(containerName, storageDir)
             } else {
@@ -134,6 +142,7 @@ class ContainerInstallationViewModel : ViewModel() {
         recommendationNotice = null
         recommendationLoaded = false
         containerName = ""
+        hostname = ""
         useSparseImage = true
         sparseImageSizeGB = 8
         storageDir = null

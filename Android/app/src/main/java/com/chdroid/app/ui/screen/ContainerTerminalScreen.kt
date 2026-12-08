@@ -131,7 +131,7 @@ fun ContainerTerminalScreen(
 
     // Resolve the tab label reactively; picker is shown only after binder+label
     // are both ready. A blank container name is the ChDroid CLI rootfs, whose
-    // label comes from the saved container name instead of a hostname setting.
+    // label comes from the saved container name / hostname.
     val isHostShell = containerName.isBlank()
     var hostname by remember(containerName) {
         mutableStateOf(
@@ -140,19 +140,20 @@ fun ContainerTerminalScreen(
                 ?: containerName.take(12)
         )
     }
-    // Tab creation must never wait on a shell call. For the CLI rootfs this is a
-    // cosmetic label resolved in the background below; gating the tab on it left
-    // a blank terminal whenever that lookup stalled.
-    var hostnameReady by remember { mutableStateOf(true) }
+    // Host shell must resolve the real hostname before the first tab is created,
+    // otherwise the tab label freezes as "root@" (TerminalTab.label is immutable).
+    var hostnameReady by remember(containerName) { mutableStateOf(!isHostShell) }
     LaunchedEffect(containerName) {
         if (isHostShell) {
-            hostname = ChDroidRootfsManager.snapshot().name.ifBlank { "chdroid" }
+            hostname = runCatching { ChDroidRootfsManager.snapshot().name.ifBlank { "chdroid" } }
+                .getOrDefault("chdroid")
+            hostnameReady = true
         } else {
             val resolved = ContainerOSInfoManager.getCachedOSInfo(containerName, context)?.hostname
-                ?: ContainerOSInfoManager.fetchAll(context)[containerName]?.hostname
+                ?: runCatching { ContainerOSInfoManager.fetchAll(context)[containerName]?.hostname }.getOrNull()
             if (resolved != null) hostname = resolved
+            hostnameReady = true
         }
-        hostnameReady = true
         com.chdroid.app.util.CrashLogger.log("terminal hostname resolved: '$hostname' hostShell=$isHostShell")
     }
 
