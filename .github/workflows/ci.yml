@@ -32,7 +32,8 @@ jobs:
       # The tag being released, if any
       TAG: ${{ inputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
       # The Makefile finds the toolchains in ~/toolchains/<triplet>-cross/bin
-      TOOLCHAINS_URL: https://github.com/Mafiadan6/ChDroid/releases/download/compilers-25843896720
+      # Toolchains are hosted on the upstream repo (this fork doesn't mirror them).
+      TOOLCHAINS_URL: https://github.com/ravindu644/Droidspaces-OSS/releases/download/compilers-25843896720
       HAS_TELEGRAM: ${{ secrets.API_ID != '' && secrets.API_HASH != '' }}
     steps:
     - uses: actions/checkout@v5
