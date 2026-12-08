@@ -149,8 +149,8 @@ fun ContainerTerminalScreen(
     var hostnameReady by remember(containerName) { mutableStateOf(!isHostShell) }
     LaunchedEffect(containerName) {
         if (isHostShell) {
-            hostname = runCatching { ChDroidRootfsManager.snapshot().name.ifBlank { "chdroid" } }
-                .getOrDefault("chdroid")
+            val snap = runCatching { ChDroidRootfsManager.snapshot() }.getOrNull()
+            hostname = snap?.hostname?.ifBlank { snap.name }?.ifBlank { "chdroid" } ?: "chdroid"
             hostnameReady = true
         } else {
             val resolved = ContainerOSInfoManager.getCachedOSInfo(containerName, context)?.hostname

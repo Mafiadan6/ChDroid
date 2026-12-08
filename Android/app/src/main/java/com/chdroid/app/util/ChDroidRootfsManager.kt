@@ -157,12 +157,13 @@ object ChDroidRootfsManager {
             // The wizard's container.config is the source of truth for the name and
             // hostname; the plain files are downstream copies that older installs
             // left at the release's baked values.
-            "  n=''",
+            "  n=''; h=''",
             "  while IFS='=' read -r k v; do",
-            "    case \"\$k\" in name) n=\"\$v\" ;; esac;",
+            "    case \"\$k\" in name) n=\"\$v\" ;; hostname) h=\"\$v\" ;; esac;",
             "  done < \"\$base/container.config\" 2>/dev/null",
             "  [ -n \"\$n\" ] || n=\$(head -n 1 \"\$base/container-name\" 2>/dev/null)",
             "  echo \"name=\$n\"",
+            "  echo \"hostname=\$h\"",
             "  p=\$(cat \"\$base/holder.pid\" 2>/dev/null)",
             "  if [ -n \"\$p\" ] && kill -0 \"\$p\" 2>/dev/null; then echo 'running=1'; else echo 'running=0'; fi",
             "else",
@@ -170,6 +171,7 @@ object ChDroidRootfsManager {
             "  echo \"base=\$base\"",
             "  echo 'distro='",
             "  echo 'name='",
+            "  echo 'hostname='",
             "  echo 'running=0'",
             "fi",
         ).joinToString("\n")
@@ -191,7 +193,7 @@ object ChDroidRootfsManager {
             base = base,
             distro = values["distro"].orEmpty(),
             name = values["name"].orEmpty(),
-            hostname = values["name"].orEmpty(),
+            hostname = values["hostname"].orEmpty().ifBlank { values["name"].orEmpty() },
             running = values["running"] == "1",
         )
     }
