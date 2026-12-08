@@ -75,6 +75,8 @@ fun ChDroidRootfsEditScreen(
 
     var name by remember(original) { mutableStateOf(original.name) }
     var savedName by remember(original) { mutableStateOf(original.name) }
+    var hostname by remember(original) { mutableStateOf(original.hostname) }
+    var savedHostname by remember(original) { mutableStateOf(original.hostname) }
     var state by remember(original) { mutableStateOf(original.toConfigState()) }
     var savedState by remember(original) { mutableStateOf(original.toConfigState()) }
     var sparseSize by remember(original) { mutableStateOf(original.sparseImageSizeGB ?: 8) }
@@ -88,6 +90,9 @@ fun ChDroidRootfsEditScreen(
         derivedStateOf {
             if (name.isBlank()) context.getString(R.string.chdroid_edit_name) else null
         }
+    }
+    val hostnameError by remember(hostname) {
+        derivedStateOf { ValidationUtils.validateHostname(hostname.trim(), context).errorMessage }
     }
 
     val macvlanErrors = ValidationUtils.validateMacvlanConfig(
@@ -114,7 +119,7 @@ fun ChDroidRootfsEditScreen(
 
     val hasChanges by remember {
         derivedStateOf {
-            name != savedName || state != savedState ||
+            name != savedName || hostname != savedHostname || state != savedState ||
                 sparseSize != savedSparseSize || useSparse != savedUseSparse ||
                 mountAndroidRoot != savedMountAndroidRoot
         }
@@ -129,7 +134,7 @@ fun ChDroidRootfsEditScreen(
             isSaved = false
             errorMessage = null
             val finalName = name.trim()
-            val finalHost = ValidationUtils.sanitizeHostname(finalName)
+            val finalHost = hostname.trim().ifBlank { finalName }
             val updated = original.withConfig(state).copy(
                 name = finalName,
                 hostname = finalHost,
@@ -147,6 +152,7 @@ fun ChDroidRootfsEditScreen(
             result.fold(
                 onSuccess = {
                     name = finalName; savedName = finalName
+                    hostname = finalHost; savedHostname = finalHost
                     savedState = state
                     savedSparseSize = sparseSize; savedUseSparse = useSparse
                     savedMountAndroidRoot = mountAndroidRoot
@@ -158,7 +164,7 @@ fun ChDroidRootfsEditScreen(
         }
     }
 
-    val canSave = !isSaving && !isSaved && hasChanges && nameError == null &&
+    val canSave = !isSaving && !isSaved && hasChanges && nameError == null && hostnameError == null &&
         (state.netMode != "gateway" || gatewayErrors.isValid) &&
         macvlanErrors.isValid && collisionContainer == null &&
         ResourceLimits.isValidPidsLimit(state.pidsLimit)
@@ -192,13 +198,28 @@ fun ChDroidRootfsEditScreen(
                 GroupField {
                     OutlinedTextField(
                         value = name,
-                        onValueChange = { name = it },
+                        onValueChange = { name = it; isSaved = false },
                         label = { Text(context.getString(R.string.chdroid_edit_name)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = ChDroidTextFieldDefaults.colors(),
-                        isError = nameError != null
+                        isError = nameError != null,
+                        supportingText = nameError?.let { { Text(it) } }
+                    )
+                }
+                GroupField {
+                    OutlinedTextField(
+                        value = hostname,
+                        onValueChange = { hostname = it; isSaved = false },
+                        label = { Text(context.getString(R.string.hostname)) },
+                        placeholder = { Text(name.ifBlank { "hostname" }) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ChDroidTextFieldDefaults.colors(),
+                        isError = hostnameError != null,
+                        supportingText = { Text(hostnameError ?: "Real chroot hostname (uname -n). Leave blank to use container name.") }
                     )
                 }
                 GroupField {
