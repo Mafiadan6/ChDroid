@@ -463,8 +463,12 @@ private fun TerminalTabView(
     val tapOpensKeyboard = remember { prefsManager.terminalTapKeyboard }
     val keyboardButtonLeft = remember { prefsManager.terminalKeyboardLeft }
     val keyboardMovable = remember { prefsManager.terminalKeyboardMovable }
-    var keyboardOffsetX by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetX) }
-    var keyboardOffsetY by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetY) }
+    val screenConfig = androidx.compose.ui.platform.LocalConfiguration.current
+    val density = LocalDensity.current
+    val maxOffsetX = with(density) { screenConfig.screenWidthDp.dp.toPx() }
+    val maxOffsetY = with(density) { screenConfig.screenHeightDp.dp.toPx() }
+    var keyboardOffsetX by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetX.coerceIn(-maxOffsetX, maxOffsetX)) }
+    var keyboardOffsetY by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetY.coerceIn(-maxOffsetY, maxOffsetY)) }
     // Holds this tab's client so the button acts on the terminal it sits on,
     // rather than on whichever view TerminalScreenState last saw.
     var backEnd by remember { mutableStateOf<TerminalBackEnd?>(null) }
@@ -576,8 +580,8 @@ private fun TerminalTabView(
                         offsetX = keyboardOffsetX,
                         offsetY = keyboardOffsetY,
                         onOffsetChanged = { dx, dy ->
-                            keyboardOffsetX += dx
-                            keyboardOffsetY += dy
+                            keyboardOffsetX = (keyboardOffsetX + dx).coerceIn(-maxOffsetX, maxOffsetX)
+                            keyboardOffsetY = (keyboardOffsetY + dy).coerceIn(-maxOffsetY, maxOffsetY)
                         },
                         onOffsetCommit = {
                             prefsManager.terminalKeyboardOffsetX = keyboardOffsetX
