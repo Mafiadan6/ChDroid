@@ -25,7 +25,7 @@
 # Bump when the patch rules change. The app checks this marker at launch so an
 # unchanged APK does not rewrite chroot.sh on every start (that root-shell
 # contention was implicated in the launch crash reports).
-PATCH_VERSION=10
+PATCH_VERSION=11
 
 BASE="$1"
 CNAME="$2"
@@ -102,6 +102,33 @@ else
 fi
 # Apply to live guest UTS when running inside it (harmless otherwise).
 echo "$HOST" > /proc/sys/kernel/hostname 2>/dev/null || true
+
+# 2b. Force prompt to show real hostname (not container name).
+for RCF in "$ROOTFS/etc/bash.bashrc" "$ROOTFS/root/.bashrc" "$ROOTFS/etc/profile"; do
+  [ -f "$RCF" ] || continue
+  TMPR="$RCF.chdroid.ps1"
+  if : > "$TMPR" 2>/dev/null; then
+    saw=0
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        *'# ChDroid PS1'*)
+          saw=1
+          printf '%s\n' "export PS1='\[\e[1;32m\]root@${HOST}\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ ' # ChDroid PS1"
+          ;;
+        *PS1=*'@'*)
+          saw=1
+          printf '%s\n' "export PS1='\[\e[1;32m\]root@${HOST}\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ ' # ChDroid PS1"
+          ;;
+        *) printf '%s\n' "$line" ;;
+      esac
+    done < "$RCF" > "$TMPR"
+    if [ "$saw" -eq 0 ]; then
+      printf '%s\n' "export PS1='\[\e[1;32m\]root@${HOST}\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ ' # ChDroid PS1" >> "$TMPR"
+    fi
+    mv_f "$TMPR" "$RCF" 2>/dev/null || rm_f "$TMPR" 2>/dev/null
+  fi
+  chmod_f 644 "$RCF" 2>/dev/null || true
+done
 
 # 3. Patch the installed chroot.sh in one pass. C_HOSTNAME keeps the shell
 # prompt and `uname -n` in sync, and the stop path drops three slow/non-POSIX

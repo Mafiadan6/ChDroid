@@ -35,7 +35,7 @@ object ChDroidRootfsManager {
     private const val LOG_KEY = "chdroid-rootfs"
     // Keep in sync with PATCH_VERSION in chdroid_identity.sh. A launch only
     // re-patches the installed script when this revision changes.
-    private const val PATCH_VERSION = 9
+    private const val PATCH_VERSION = 11
     private val logBuffer = mutableStateListOf<Pair<Int, String>>()
     private var appContext: Context? = null
     private val startupPatchRunning = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -77,14 +77,17 @@ object ChDroidRootfsManager {
                         return@runCatching
                     }
                     CrashLogger.log("chroot startup patch: begin (was $marker)")
-                    val name = containerName()
+                    val snap = snapshot()
+                    val name = snap.name.ifBlank { containerName() }
+                    val host = snap.hostname.ifBlank { name }
                     val q = ContainerCommandBuilder::quote
                     val identity = ContainerInstaller.deployAsset(appContext!!, "chdroid_identity.sh")
                     try {
                         val result = Shell.cmd(
                             "${q(identity.absolutePath)} " +
                                 "${q(ChDroidPaths.base)} " +
-                                "${q(name)} 2>&1"
+                                "${q(name)} " +
+                                "${q(host)} 2>&1"
                         ).exec()
                         CrashLogger.log(
                             "chroot startup patch: code=${result.code} " +

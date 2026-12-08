@@ -467,8 +467,11 @@ private fun TerminalTabView(
     val density = LocalDensity.current
     val maxOffsetX = with(density) { screenConfig.screenWidthDp.dp.toPx() }
     val maxOffsetY = with(density) { screenConfig.screenHeightDp.dp.toPx() }
+    // Keep the movable button below the top app bar / tab row so it can't
+    // disappear behind (or overlay) the terminal window bar.
+    val minOffsetY = with(density) { -(maxOffsetY - 180.dp.toPx()) }
     var keyboardOffsetX by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetX.coerceIn(-maxOffsetX, maxOffsetX)) }
-    var keyboardOffsetY by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetY.coerceIn(-maxOffsetY, maxOffsetY)) }
+    var keyboardOffsetY by remember { mutableStateOf(prefsManager.terminalKeyboardOffsetY.coerceIn(minOffsetY, maxOffsetY)) }
     // Holds this tab's client so the button acts on the terminal it sits on,
     // rather than on whichever view TerminalScreenState last saw.
     var backEnd by remember { mutableStateOf<TerminalBackEnd?>(null) }
@@ -581,7 +584,7 @@ private fun TerminalTabView(
                         offsetY = keyboardOffsetY,
                         onOffsetChanged = { dx, dy ->
                             keyboardOffsetX = (keyboardOffsetX + dx).coerceIn(-maxOffsetX, maxOffsetX)
-                            keyboardOffsetY = (keyboardOffsetY + dy).coerceIn(-maxOffsetY, maxOffsetY)
+                            keyboardOffsetY = (keyboardOffsetY + dy).coerceIn(minOffsetY, maxOffsetY)
                         },
                         onOffsetCommit = {
                             prefsManager.terminalKeyboardOffsetX = keyboardOffsetX
