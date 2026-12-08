@@ -14,7 +14,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -60,11 +62,13 @@ import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 import java.lang.ref.WeakReference
 import java.util.UUID
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.content.res.ResourcesCompat
@@ -649,10 +653,13 @@ private fun KeyboardToggleButton(
         Modifier
             .offset { androidx.compose.ui.unit.IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
             .pointerInput(Unit) {
-                detectDragGestures(onDragEnd = { onOffsetCommit() }) { change, dragAmount ->
-                    change.consume()
-                    onOffsetChanged(dragAmount.x, dragAmount.y)
-                }
+                detectDragGestures(
+                    onDragEnd = { onOffsetCommit() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        onOffsetChanged(dragAmount.x, dragAmount.y)
+                    }
+                )
             }
     } else Modifier
 
